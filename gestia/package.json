@@ -1,0 +1,42 @@
+{
+  "name": "gestia",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "db:clean": "tsx prisma/clean.ts",
+    "db:clear": "tsx prisma/clear.ts",
+    "db:drop-migrations": "tsx prisma/drop_migrations_table.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.15.0",
+    "date-fns": "^4.1.0",
+    "jspdf": "^4.0.0",
+    "jspdf-autotable": "^5.0.7",
+    "lucide-react": "^0.562.0",
+    "next": "16.1.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.2.0",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20.19.29",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.1",
+    "prisma": "^5.15.0",
+    "tailwindcss": "^4",
+    "ts-node": "^1.7.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5"
+  }
+}

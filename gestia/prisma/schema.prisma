@@ -1,0 +1,145 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Modèle Property (Bien immobilier)
+model Property {
+  id         String   @id @default(cuid())
+  name       String // Nom de l'immeuble/villa
+  address    String
+  ownerName  String // Le nom du propriétaire qui t'a confié le bien
+  ownerPhone String? // Son contact pour les reversements
+  imageUrl   String? // URL de l'image du bien (optionnel)
+  units      Unit[]
+  createdAt  DateTime @default(now())
+
+  @@map("properties")
+}
+
+// Modèle Unit (Unité : Chambre, Studio, Magasin, etc.)
+model Unit {
+  id               String   @id @default(uuid())
+  type             UnitType
+  prix             Float // Prix du loyer mensuel
+  surface          Float? // Surface en m² (optionnel)
+  numeroCompteur   String? // Numéro de compteur électrique (optionnel)
+  parentPropertyId String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  parentProperty Property  @relation(fields: [parentPropertyId], references: [id], onDelete: Cascade)
+  tenant         Tenant? // Une unité peut avoir un locataire (ou être vacante)
+  payments       Payment[] // Une unité peut avoir plusieurs paiements
+
+  @@map("units")
+}
+
+// Enum pour le type d'unité
+enum UnitType {
+  CHAMBRE
+  STUDIO
+  APPARTEMENT
+  MAGASIN
+  CANTINE
+  MAISON
+  IMMEUBLE
+}
+
+// Modèle Tenant (Locataire/Occupant)
+model Tenant {
+  id             String       @id @default(uuid())
+  nom            String
+  telephone      String
+  email          String?      @db.VarChar(255)
+  cni            String?      @unique // Numéro de Carte Nationale d'Identité (unique)
+  cautionPayee   Boolean      @default(false)
+  montantCaution Float? // Montant de la caution (si payée)
+  dateEntree     DateTime?
+  dateFin        DateTime?
+  statut         TenantStatus @default(ACTIF)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  // Relations
+  unitId   String?   @unique // Une unité peut avoir un seul locataire
+  unit     Unit?     @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  payments Payment[] // Un locataire peut avoir plusieurs paiements
+
+  @@map("tenants")
+}
+
+// Enum pour le statut du locataire
+enum TenantStatus {
+  ACTIF
+  EN_RETARD
+  PREAVIS
+  INACTIF
+}
+
+// Modèle Payment (Paiement)
+model Payment {
+  id            String        @id @default(uuid())
+  montantVerse  Float // Montant versé
+  date          DateTime // Date du paiement
+  type          PaymentType // Type : Loyer ou Caution
+  reliquat      Float         @default(0) // Montant restant dû après ce paiement
+  modePaiement  PaymentMode // Mode de paiement
+  note          String?       @db.Text // Note ou référence (optionnel)
+  netToOwner    Float         @default(0) // Montant après commission (pour le propriétaire)
+  agencyFees    Float         @default(0) // Montant de la commission de l'agence
+  status        PaymentStatus @default(PENDING) // Statut du paiement
+  invoiceNumber String?       @unique // Numéro de facture unique (ex: FAC-2024-001)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  unitId   String
+  unit     Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+// Enum pour le type de paiement
+enum PaymentType {
+  LOYER
+  CAUTION
+}
+
+// Enum pour le mode de paiement
+enum PaymentMode {
+  ESPECES
+  VIREMENT
+  MOBILE_MONEY
+  CHEQUE
+}
+
+// Enum pour le statut du paiement
+enum PaymentStatus {
+  PENDING // En attente
+  PARTIAL // Partiel
+  PAID // Payé
+}
+
+// Modèle AgencyConfig (Configuration de l'agence)
+model AgencyConfig {
+  id               String   @id @default(cuid())
+  agencyName       String   @default("GESTIA") // Nom de l'agence (utilisé dans les PDFs)
+  lateDayThreshold Int      @default(5) // Jour du mois à partir duquel les loyers sont considérés en retard
+  commissionRate   Float    @default(10) // Pourcentage de commission de l'agence (par défaut 10%)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("agency_config")
+}
