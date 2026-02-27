@@ -1,12 +1,16 @@
 'use client';
 
 import Sidebar from '@/components/Sidebar';
-import { User, Bell, Shield, CreditCard, Globe, Save, Calendar } from 'lucide-react';
+import { User, Bell, Shield, CreditCard, Globe, Save, Calendar, Users } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { getAgencyConfig, updateLateDayThreshold, updateAgencyName, updateCommissionRate } from '@/lib/actions';
 import { useRouter } from 'next/navigation';
+import UserManagement from '@/components/UserManagement';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function ParametresPage() {
+  // Vérifier l'authentification
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [notifications, setNotifications] = useState({
     email: true,
@@ -116,6 +120,18 @@ export default function ParametresPage() {
     
     setIsSavingCommissionRate(false);
   };
+
+  // Afficher un loader pendant la vérification d'authentification
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0047AB] mx-auto"></div>
+          <p className="mt-4 text-gray-600">Chargement...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-gray-50">
@@ -461,6 +477,23 @@ export default function ParametresPage() {
               </div>
             </div>
           </div>
+
+          {/* Administration Section - UNIQUEMENT POUR ADMIN */}
+          {user?.role === 'ADMIN' && (
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-[#0047AB]/10">
+                    <Users className="w-5 h-5 text-[#0047AB]" />
+                  </div>
+                  <h2 className="text-lg font-semibold text-gray-900">Administration</h2>
+                </div>
+              </div>
+              <div className="p-6">
+                <UserManagement />
+              </div>
+            </div>
+          )}
 
           {/* Security Section */}
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">

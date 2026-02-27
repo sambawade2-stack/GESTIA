@@ -35,6 +35,7 @@ export default function AddOccupantForm({ onClose, onSuccess }: AddOccupantFormP
     caution: '',
     statut: 'actif' as 'actif' | 'en_retard',
     inclureFraisAgence: false,
+    encaisserLoyer: false, // Nouveau: encaisser aussi le loyer du mois en cours
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -116,7 +117,7 @@ export default function AddOccupantForm({ onClose, onSuccess }: AddOccupantFormP
     };
   }, []);
 
-  const handleChange = (field: string, value: string) => {
+  const handleChange = (field: string, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     // Effacer l'erreur du champ modifié
     if (errors[field]) {
@@ -197,6 +198,8 @@ export default function AddOccupantForm({ onClose, onSuccess }: AddOccupantFormP
       formDataToSend.append('caution', formData.caution);
       formDataToSend.append('statut', formData.statut);
       formDataToSend.append('inclureFraisAgence', formData.inclureFraisAgence ? 'true' : 'false');
+      // Nouveau: paramètres pour paiement initial
+      formDataToSend.append('encaisserLoyer', formData.encaisserLoyer ? 'true' : 'false');
 
       const result = await createTenant(formDataToSend);
 
@@ -508,6 +511,67 @@ export default function AddOccupantForm({ onClose, onSuccess }: AddOccupantFormP
           </label>
           <p className="mt-1 ml-7 text-xs text-gray-500">
             Si coché, le premier versement inclura automatiquement les honoraires de l'agence ({commissionRate}%)
+          </p>
+        </div>
+
+        {/* Paiement Initial */}
+        <div className="pt-4 border-t border-gray-200">
+          <h4 className="text-sm font-semibold text-gray-900 mb-3">💰 Paiement Initial</h4>
+
+          <div className="mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <p className="text-xs text-gray-600 mb-3">À l'entrée, l'occupant doit verser :</p>
+
+            <div className="space-y-2">
+              <div className="flex justify-between items-center p-2 bg-white rounded border border-gray-200">
+                <span className="text-sm font-medium text-gray-700">Caution (dépôt de garantie)</span>
+                <span className="text-sm font-semibold text-[#0047AB]">
+                  {parseFloat(formData.caution) > 0 ? parseFloat(formData.caution).toLocaleString('fr-FR') : '0'} FCFA
+                </span>
+              </div>
+
+              {formData.encaisserLoyer && (
+                <div className="flex justify-between items-center p-2 bg-white rounded border border-gray-200">
+                  <span className="text-sm font-medium text-gray-700">Loyer (mois courant)</span>
+                  <span className="text-sm font-semibold text-[#0047AB]">
+                    {(() => {
+                      const selectedUnit = sousUnitesDisponibles.find((u) => u.id === formData.sousUniteId);
+                      return selectedUnit ? selectedUnit.loyer.toLocaleString('fr-FR') : '0';
+                    })()} FCFA
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-3 pt-3 border-t border-blue-200 flex justify-between items-center">
+              <span className="text-sm font-bold text-gray-900">Montant Total</span>
+              <span className="text-lg font-bold text-[#0047AB]">
+                {(() => {
+                  const caution = parseFloat(formData.caution) || 0;
+                  const loyer = formData.encaisserLoyer
+                    ? (sousUnitesDisponibles.find((u) => u.id === formData.sousUniteId)?.loyer || 0)
+                    : 0;
+                  const total = caution + loyer;
+                  return total.toLocaleString('fr-FR');
+                })()} FCFA
+              </span>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-3 cursor-pointer p-3 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors">
+            <input
+              type="checkbox"
+              checked={formData.encaisserLoyer}
+              onChange={(e) => handleChange('encaisserLoyer', e.target.checked.toString())}
+              className="w-4 h-4 text-[#0047AB] border-gray-300 rounded focus:ring-[#0047AB] focus:ring-2"
+              disabled={!formData.sousUniteId}
+            />
+            <span className="text-sm font-medium text-gray-700">
+              Encaisser aussi le loyer du mois en cours ?
+            </span>
+          </label>
+          <p className="mt-2 text-xs text-gray-500">
+            ✓ Cochez pour encaisser immédiatement la caution ET le loyer du mois en cours<br/>
+            ✓ Sinon, seule la caution sera encaissée (loyer due le mois prochain)
           </p>
         </div>
       </div>

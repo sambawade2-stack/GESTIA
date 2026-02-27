@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import {
   Building2,
   Home,
-  Square,
   Zap,
   User,
   Calendar,
@@ -29,7 +28,6 @@ export default function AddSousUniteForm({ onClose, onSuccess }: AddSousUniteFor
     type: 'appartement' as 'appartement' | 'studio' | 'chambre' | 'magasin',
     nom: '',
     loyer: '',
-    surface: '',
     compteurElectrique: '',
     dejaOccupe: false,
     occupantNom: '',
@@ -91,9 +89,6 @@ export default function AddSousUniteForm({ onClose, onSuccess }: AddSousUniteFor
     if (!formData.loyer || parseFloat(formData.loyer) <= 0) {
       newErrors.loyer = 'Le loyer doit être supérieur à 0';
     }
-    if (!formData.surface || parseFloat(formData.surface) <= 0) {
-      newErrors.surface = 'La surface doit être supérieure à 0';
-    }
     if (formData.dejaOccupe) {
       if (!formData.occupantNom.trim()) {
         newErrors.occupantNom = 'Le nom de l\'occupant est requis';
@@ -123,7 +118,6 @@ export default function AddSousUniteForm({ onClose, onSuccess }: AddSousUniteFor
       formDataToSend.append('type', formData.type);
       formDataToSend.append('nom', formData.nom);
       formDataToSend.append('loyer', formData.loyer);
-      formDataToSend.append('surface', formData.surface);
       formDataToSend.append('compteurElectrique', formData.compteurElectrique);
       formDataToSend.append('dejaOccupe', formData.dejaOccupe.toString());
       
@@ -267,28 +261,6 @@ export default function AddSousUniteForm({ onClose, onSuccess }: AddSousUniteFor
           />
           {errors.loyer && (
             <p className="mt-1 text-sm text-red-600">{errors.loyer}</p>
-          )}
-        </div>
-
-        {/* Surface */}
-        <div>
-          <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
-            <Square className="w-4 h-4 text-[#0047AB]" />
-            Surface (m²)
-          </label>
-          <input
-            type="number"
-            value={formData.surface}
-            onChange={(e) => handleChange('surface', e.target.value)}
-            placeholder="0"
-            min="0"
-            step="0.01"
-            className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-[#0047AB] focus:border-transparent outline-none transition-all ${
-              errors.surface ? 'border-red-300' : 'border-gray-200'
-            }`}
-          />
-          {errors.surface && (
-            <p className="mt-1 text-sm text-red-600">{errors.surface}</p>
           )}
         </div>
 

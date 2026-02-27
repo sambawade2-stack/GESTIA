@@ -15,23 +15,22 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
 
-    // TODO: Implémenter la logique d'authentification réelle
-    // Pour l'instant, on simule une connexion simple
     try {
-      // Simuler un appel API
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Validation simple (à remplacer par une vraie authentification)
-      if (email && password) {
-        // Stocker un token simulé (à remplacer par un vrai système d'auth)
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('gestia_token', 'simulated_token');
-          localStorage.setItem('gestia_user', email);
-        }
-        // Rediriger vers le dashboard
+      // Appel à l'API d'authentification
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        // Les cookies sont déjà définis par le serveur (HTTP-only)
+        // Redirection vers la page d'accueil
         router.push('/');
       } else {
-        setError('Veuillez remplir tous les champs');
+        setError(data.error || 'Erreur de connexion');
       }
     } catch (err) {
       setError('Erreur de connexion. Veuillez réessayer.');

@@ -19,6 +19,7 @@ import {
 import XOFIcon from '@/components/XOFIcon';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
+import { useAuth } from '@/hooks/useAuth';
 
 // Interface pour les reliquats
 interface Reliquat {
@@ -39,6 +40,7 @@ interface Reliquat {
 }
 
 export default function ImpayesPage() {
+  const { user, loading: authLoading } = useAuth();
   const [selectedMaison, setSelectedMaison] = useState<string>('toutes');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [urgenceFilter, setUrgenceFilter] = useState<'toutes' | 'haute' | 'moyenne'>('toutes');
@@ -262,6 +264,17 @@ export default function ImpayesPage() {
       refreshImpayes();
     }, 500);
   };
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0047AB] mx-auto"></div>
+          <p className="mt-4 text-gray-600">Chargement...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-gray-50">

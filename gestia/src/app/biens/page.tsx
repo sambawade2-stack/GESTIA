@@ -10,6 +10,7 @@ import { Building2, Store, UtensilsCrossed, Home, Plus, Search, MapPin, User, Pr
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '@/hooks/useAuth';
 
 type BienType = 'maison' | 'magasin' | 'cantine' | 'immeuble' | 'tous';
 type SousUniteType = 'appartement' | 'studio' | 'chambre' | 'tous';
@@ -56,6 +57,7 @@ interface Bien {
 }
 
 export default function BiensPage() {
+  const { user, loading: authLoading } = useAuth();
   const [filteredType, setFilteredType] = useState<BienType>('tous');
   const [filteredSousUniteType, setFilteredSousUniteType] = useState<SousUniteType>('tous');
   const [searchQuery, setSearchQuery] = useState('');
@@ -314,7 +316,7 @@ export default function BiensPage() {
 
   const hasResults = filteredBiensParents.length > 0 || filteredBiensSimples.length > 0;
 
-  if (loading) {
+  if (authLoading || loading) {
     return (
       <div className="flex min-h-screen bg-gray-50">
         <Sidebar />

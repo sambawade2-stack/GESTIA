@@ -2,11 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { 
-  LayoutDashboard, 
-  Building2, 
-  Users, 
-  Banknote, 
+import {
+  LayoutDashboard,
+  Building2,
+  Users,
   Settings,
   Menu,
   X,
@@ -31,8 +30,9 @@ export default function Sidebar() {
   const router = useRouter();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [agencyName, setAgencyName] = useState('GESTIA');
+  const [mounted, setMounted] = useState(false);
 
-  // Charger le nom de l'agence depuis l'API
+  // Charger le nom de l'agence depuis l'API et marquer le composant comme monté
   useEffect(() => {
     async function fetchAgencyName() {
       try {
@@ -46,13 +46,15 @@ export default function Sidebar() {
       }
     }
     fetchAgencyName();
+    setMounted(true);
   }, []);
 
-  const handleLogout = () => {
-    // Logique de déconnexion : suppression du token et redirection
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('gestia_token');
-      localStorage.removeItem('gestia_user');
+  const handleLogout = async () => {
+    // Appeler l'API de logout pour supprimer les cookies
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch (error) {
+      console.error('Erreur lors de la déconnexion:', error);
     }
     // Rediriger vers la page de login
     router.push('/login');
@@ -115,14 +117,15 @@ export default function Sidebar() {
           <nav className="flex-1 px-3 py-6 space-y-1.5 overflow-y-auto">
             {menuItems.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href;
+              const isActive = mounted && pathname === item.href;
               const isXOFIcon = Icon.name === 'XOFIcon' || Icon.displayName === 'XOFIcon';
-              
+
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setIsMobileOpen(false)}
+                  suppressHydrationWarning
                   className={`
                     group relative flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300
                     ${

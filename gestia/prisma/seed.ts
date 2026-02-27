@@ -140,3 +140,47 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+
+// ============================================
+// CRÉATION DE L'UTILISATEUR ADMIN INITIAL
+// ============================================
+
+import { hashPassword } from '../src/lib/password-utils';
+
+async function seedAdminUser() {
+  console.log('🔐 Création de l\'utilisateur admin...');
+  
+  const adminEmail = 'admin@gestia.com';
+  
+  // Vérifier si l'admin existe déjà
+  const existingAdmin = await prisma.user.findUnique({
+    where: { email: adminEmail },
+  });
+
+  if (existingAdmin) {
+    console.log('✓ Utilisateur admin déjà existant');
+    return;
+  }
+
+  // Créer l'admin par défaut
+  const hashedPassword = await hashPassword('admin123');
+  
+  await prisma.user.create({
+    data: {
+      email: adminEmail,
+      nom: 'Administrateur',
+      prenom: 'GESTIA',
+      password: hashedPassword,
+      role: 'ADMIN',
+      isActive: true,
+    },
+  });
+
+  console.log('✓ Utilisateur admin créé:');
+  console.log('   Email: admin@gestia.com');
+  console.log('   Mot de passe: admin123');
+  console.log('   ⚠️  IMPORTANT: Changez ce mot de passe après la première connexion!');
+}
+
+// Appeler la fonction de seed pour l'admin
+seedAdminUser();

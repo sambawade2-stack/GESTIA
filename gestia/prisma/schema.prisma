@@ -143,3 +143,27 @@ model AgencyConfig {
 
   @@map("agency_config")
 }
+
+// Modèle User (Utilisateur de l'application)
+model User {
+  id          String    @id @default(uuid())
+  email       String    @unique @db.VarChar(255)
+  nom         String    @db.VarChar(100)
+  prenom      String?   @db.VarChar(100)
+  telephone   String?   @db.VarChar(20)
+  password    String    @db.VarChar(255) // Hash bcrypt du mot de passe
+  role        UserRole  @default(USER)
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("users")
+}
+
+// Enum pour les rôles utilisateur
+enum UserRole {
+  ADMIN   // Accès complet, gestion des utilisateurs
+  MANAGER // Gestion opérationnelle (biens, occupants, paiements)
+  USER    // Lecture seule + enregistrement paiements
+}

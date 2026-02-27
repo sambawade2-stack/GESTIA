@@ -12,6 +12,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { Transaction, Alerte } from '@/lib/mockData';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
+import { useAuth } from '@/hooks/useAuth';
 
 interface DashboardData {
   revenusMensuels: number;
@@ -33,6 +34,7 @@ interface DashboardData {
 }
 
 export default function Dashboard() {
+  const { user, loading: authLoading } = useAuth();
   const [filteredType, setFilteredType] = useState<BienType>('tous');
   const [dateDebut, setDateDebut] = useState<string>('');
   const [dateFin, setDateFin] = useState<string>('');
@@ -149,6 +151,17 @@ export default function Dashboard() {
             <p className="text-gray-600">Chargement des données...</p>
           </div>
         </main>
+      </div>
+    );
+  }
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0047AB] mx-auto"></div>
+          <p className="mt-4 text-gray-600">Chargement...</p>
+        </div>
       </div>
     );
   }

@@ -3,6 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireRole, requireAuth } from '@/lib/server-auth';
+import { hashPassword } from '@/lib/password-utils';
+import type { UserRole } from '@prisma/client';
 
 // Fonction pour obtenir ou créer la configuration de l'agence
 async function getOrCreateAgencyConfig() {
@@ -35,6 +38,9 @@ export async function getAgencyConfig() {
 // Server Action pour mettre à jour le jour de retard
 export async function updateLateDayThreshold(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est ADMIN
+    await requireRole('ADMIN');
+
     const lateDayThreshold = parseInt(formData.get('lateDayThreshold') as string);
 
     if (isNaN(lateDayThreshold) || lateDayThreshold < 1 || lateDayThreshold > 28) {
@@ -63,10 +69,16 @@ export async function updateLateDayThreshold(formData: FormData) {
     revalidatePath('/dashboard');
     revalidatePath('/api/dashboard');
     revalidatePath('/api/agency-config');
-    
+
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la mise à jour du jour de retard:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     return { success: false, error: 'Erreur lors de la mise à jour du jour de retard' };
   }
 }
@@ -74,6 +86,9 @@ export async function updateLateDayThreshold(formData: FormData) {
 // Server Action pour mettre à jour le nom de l'agence
 export async function updateAgencyName(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est ADMIN
+    await requireRole('ADMIN');
+
     const agencyName = (formData.get('agencyName') as string)?.trim();
 
     if (!agencyName || agencyName.length === 0) {
@@ -106,8 +121,14 @@ export async function updateAgencyName(formData: FormData) {
     revalidatePath('/dashboard');
     
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la mise à jour du nom de l\'agence:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     const errorMessage = error instanceof Error ? error.message : 'Erreur inconnue';
     return { success: false, error: `Erreur lors de la mise à jour du nom de l'agence: ${errorMessage}` };
   }
@@ -116,6 +137,9 @@ export async function updateAgencyName(formData: FormData) {
 // Server Action pour mettre à jour le taux de commission
 export async function updateCommissionRate(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est ADMIN
+    await requireRole('ADMIN');
+
     const commissionRate = parseFloat(formData.get('commissionRate') as string);
 
     if (isNaN(commissionRate) || commissionRate < 0 || commissionRate > 100) {
@@ -143,10 +167,16 @@ export async function updateCommissionRate(formData: FormData) {
     revalidatePath('/parametres');
     revalidatePath('/');
     revalidatePath('/dashboard');
-    
+
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la mise à jour du taux de commission:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     return { success: false, error: 'Erreur lors de la mise à jour du taux de commission' };
   }
 }
@@ -156,13 +186,17 @@ import { PaymentType, PaymentMode } from '@prisma/client';
 type PaymentStatus = 'PENDING' | 'PARTIAL' | 'PAID';
 
 export async function createProperty(formData: FormData) {
-  // 1. Extraction des données du formulaire
-  const name = formData.get('name') as string;
-  const address = formData.get('address') as string;
-  const ownerName = formData.get('ownerName') as string;
-  const ownerPhone = formData.get('ownerPhone') as string;
-  const imageUrl = formData.get('imageUrl') as string | null;
-  const type = formData.get('type') as string | null;
+  try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
+    // 1. Extraction des données du formulaire
+    const name = formData.get('name') as string;
+    const address = formData.get('address') as string;
+    const ownerName = formData.get('ownerName') as string;
+    const ownerPhone = (formData.get('ownerPhone') as string)?.trim() || null;
+    const imageUrl = formData.get('imageUrl') as string | null;
+    const type = formData.get('type') as string | null;
   // Récupérer le taux de commission configuré
   const agencyConfig = await getOrCreateAgencyConfig();
   const commissionRate = agencyConfig.commissionRate || 10;
@@ -199,14 +233,32 @@ export async function createProperty(formData: FormData) {
     return { success: false, error: "Erreur lors de l'enregistrement." };
   }
 
-  // 3. Rafraîchir les données et rediriger
-  revalidatePath('/parc-immobilier');
-  revalidatePath('/biens');
-  redirect('/parc-immobilier');
+    // 3. Rafraîchir les données et rediriger
+    revalidatePath('/parc-immobilier');
+    revalidatePath('/biens');
+    redirect('/parc-immobilier');
+  } catch (error: any) {
+    console.error("Erreur lors de la création du bien:", error);
+
+    // Ne pas capturer les erreurs de redirection Next.js
+    if (error?.digest?.includes('NEXT_REDIRECT')) {
+      throw error;
+    }
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: false, error: "Erreur lors de la création du bien" };
+  }
 }
 
 export async function updateProperty(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     const id = formData.get('id') as string;
     const nom = formData.get('nom') as string;
     const adresse = formData.get('adresse') as string;
@@ -265,14 +317,23 @@ export async function updateProperty(formData: FormData) {
     revalidatePath('/dashboard');
     revalidatePath('/api/properties');
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la modification de la propriété:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     return { success: false, error: 'Erreur lors de la modification du bien' };
   }
 }
 
 export async function deleteProperty(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     const id = formData.get('id') as string;
 
     if (!id) {
@@ -290,14 +351,23 @@ export async function deleteProperty(formData: FormData) {
     revalidatePath('/dashboard');
     revalidatePath('/api/properties');
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la suppression de la propriété:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     return { success: false, error: 'Erreur lors de la suppression du bien' };
   }
 }
 
 export async function createTenant(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     const nom = formData.get('nom') as string;
     const email = formData.get('email') as string;
     const telephone = formData.get('telephone') as string;
@@ -312,6 +382,7 @@ export async function createTenant(formData: FormData) {
     const caution = cautionStr ? parseFloat(cautionStr) : null;
     const statut = formData.get('statut') as string;
     const inclureFraisAgence = formData.get('inclureFraisAgence') === 'true';
+    const encaisserLoyer = formData.get('encaisserLoyer') === 'true'; // Nouveau: encaisser loyer du mois en cours
 
     // Validation
     if (!nom || !nom.trim()) {
@@ -536,6 +607,53 @@ export async function createTenant(formData: FormData) {
       }
     }
 
+    // NOUVEAU: Si encaisserLoyer est coché (et pas déjà encaissé via frais d'agence)
+    // Créer un paiement de loyer du mois en cours sans frais d'agence
+    if (encaisserLoyer && !inclureFraisAgence && finalLoyer && finalLoyer > 0) {
+      try {
+        // Générer un numéro de facture unique
+        const year = new Date().getFullYear();
+        const result = await prisma.$queryRaw<Array<{ invoiceNumber: string | null }>>`
+          SELECT "invoiceNumber"
+          FROM payments
+          WHERE "invoiceNumber" IS NOT NULL
+            AND "invoiceNumber" LIKE ${`FAC-${year}-%`}
+          ORDER BY "createdAt" DESC
+          LIMIT 1
+        `;
+
+        let nextNumber = 1;
+        if (result.length > 0 && result[0].invoiceNumber) {
+          const match = result[0].invoiceNumber.match(/-(\d+)$/);
+          if (match) {
+            nextNumber = parseInt(match[1], 10) + 1;
+          }
+        }
+        const invoiceNumber = `FAC-${year}-${nextNumber.toString().padStart(3, '0')}`;
+
+        // Créer le paiement de loyer du mois en cours (sans frais d'agence)
+        await prisma.payment.create({
+          data: {
+            unitId: unitId,
+            tenantId: tenant.id,
+            montantVerse: finalLoyer,
+            date: dateEntree || new Date(),
+            type: 'LOYER',
+            reliquat: 0, // Paiement complet du mois en cours
+            modePaiement: 'ESPECES', // Par défaut
+            note: 'Loyer du mois en cours encaissé à l\'installation',
+            agencyFees: 0, // Pas de frais d'agence
+            netToOwner: finalLoyer,
+            status: 'PAID',
+            invoiceNumber: invoiceNumber,
+          } as any,
+        });
+      } catch (paymentError: any) {
+        console.error('Erreur lors de la création du paiement de loyer du mois en cours:', paymentError);
+        // Ne pas faire échouer la création du tenant si le paiement échoue
+      }
+    }
+
     revalidatePath('/occupants');
     revalidatePath('/biens');
     revalidatePath('/finances');
@@ -550,10 +668,15 @@ export async function createTenant(formData: FormData) {
       meta: error?.meta,
       stack: error?.stack,
     });
-    
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     // Retourner un message d'erreur plus détaillé
     let errorMessage = 'Erreur lors de la création de l\'occupant';
-    
+
     if (error?.code === 'P2002') {
       // Vérifier si c'est une erreur de CNI dupliqué
       if (error?.meta?.target?.includes('cni')) {
@@ -575,6 +698,9 @@ export async function createTenant(formData: FormData) {
 
 export async function updateTenant(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     const tenantId = formData.get('tenantId') as string;
     const nom = formData.get('nom') as string;
     const email = formData.get('email') as string;
@@ -633,18 +759,26 @@ export async function updateTenant(formData: FormData) {
     return { success: true };
   } catch (error: any) {
     console.error('Erreur lors de la mise à jour du locataire:', error);
-    
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     // Gérer les erreurs spécifiques
     if (error?.code === 'P2002') {
       return { success: false, error: 'Un occupant avec ce numéro CNI existe déjà' };
     }
-    
+
     return { success: false, error: 'Erreur lors de la mise à jour du locataire' };
   }
 }
 
 export async function updateTenantStatus(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     const tenantId = formData.get('tenantId') as string;
     const newStatus = formData.get('status') as string;
 
@@ -677,14 +811,23 @@ export async function updateTenantStatus(formData: FormData) {
     revalidatePath('/api/finances/stats');
     revalidatePath('/api/impayes');
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la mise à jour du statut:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     return { success: false, error: 'Erreur lors de la mise à jour du statut' };
   }
 }
 
 export async function deleteTenant(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     const tenantId = formData.get('tenantId') as string;
 
     if (!tenantId) {
@@ -708,14 +851,23 @@ export async function deleteTenant(formData: FormData) {
     revalidatePath('/api/impayes');
     revalidatePath('/api/occupants/stats');
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la suppression du locataire:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     return { success: false, error: 'Erreur lors de la suppression de l\'occupant' };
   }
 }
 
 export async function createUnit(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     const parentPropertyId = formData.get('parentId') as string;
     const type = formData.get('type') as string;
     const nom = formData.get('nom') as string;
@@ -790,14 +942,23 @@ export async function createUnit(formData: FormData) {
     revalidatePath('/dashboard');
     revalidatePath('/api/properties');
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la création de l\'unité:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
     return { success: false, error: 'Erreur lors de la création de la sous-unité' };
   }
 }
 
 export async function createPayment(formData: FormData) {
   try {
+    // Vérifier que l'utilisateur est authentifié
+    await requireAuth();
+
     const unitId = formData.get('unitId') as string;
     const amountPaidStr = formData.get('montantVerse') as string || formData.get('amount') as string;
     const amountPaid = parseFloat(amountPaidStr);
@@ -968,14 +1129,23 @@ export async function createPayment(formData: FormData) {
     revalidatePath('/dashboard');
     revalidatePath('/api/finances/stats');
     revalidatePath('/api/impayes');
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la création du paiement:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      throw new Error(error.message);
+    }
+
     throw error; // Re-lancer l'erreur pour que le composant puisse la capturer
   }
 }
 
 export async function updatePaymentStatus(paymentId: string, status: 'PAID' | 'PARTIAL' | 'PENDING') {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     await prisma.payment.update({
       where: { id: paymentId },
       data: { status } as any,
@@ -990,14 +1160,23 @@ export async function updatePaymentStatus(paymentId: string, status: 'PAID' | 'P
     revalidatePath('/api/impayes');
     revalidatePath(`/finances/${paymentId}`);
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la mise à jour du statut:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      throw new Error(error.message);
+    }
+
     throw error;
   }
 }
 
 export async function deletePayment(paymentId: string) {
   try {
+    // Vérifier que l'utilisateur est MANAGER ou ADMIN
+    await requireRole('MANAGER');
+
     await prisma.payment.delete({
       where: { id: paymentId },
     });
@@ -1010,8 +1189,279 @@ export async function deletePayment(paymentId: string) {
     revalidatePath('/api/finances/stats');
     revalidatePath('/api/impayes');
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur lors de la suppression du paiement:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      throw new Error(error.message);
+    }
+
     throw error;
+  }
+}
+
+// ============================================
+// GESTION DES UTILISATEURS (SÉCURISÉE)
+// ============================================
+
+// Créer un utilisateur (ADMIN uniquement)
+export async function createUser(formData: FormData) {
+  try {
+    // Vérifier que l'utilisateur est ADMIN
+    await requireRole('ADMIN');
+
+    const email = (formData.get('email') as string)?.trim().toLowerCase();
+    const nom = (formData.get('nom') as string)?.trim();
+    const prenom = (formData.get('prenom') as string)?.trim() || null;
+    const telephone = (formData.get('telephone') as string)?.trim() || null;
+    const password = formData.get('password') as string;
+    const role = (formData.get('role') as UserRole) || 'USER';
+
+    // Validation
+    if (!email || !nom || !password) {
+      return { success: false, error: 'Email, nom et mot de passe sont requis' };
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, error: 'Format d\'email invalide' };
+    }
+
+    if (password.length < 8) {
+      return { success: false, error: 'Le mot de passe doit contenir au moins 8 caractères' };
+    }
+
+    // Vérifier si l'email existe déjà
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser) {
+      return { success: false, error: 'Un utilisateur avec cet email existe déjà' };
+    }
+
+    // Hasher le mot de passe
+    const hashedPassword = await hashPassword(password);
+
+    // Créer l'utilisateur
+    await prisma.user.create({
+      data: {
+        email,
+        nom,
+        prenom,
+        telephone,
+        password: hashedPassword,
+        role,
+        isActive: true,
+      },
+    });
+
+    revalidatePath('/parametres');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Erreur lors de la création de l\'utilisateur:', error);
+
+    // Gérer les erreurs d'authentification
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
+    if (error?.code === 'P2002') {
+      return { success: false, error: 'Un utilisateur avec cet email existe déjà' };
+    }
+
+    return { success: false, error: 'Erreur lors de la création de l\'utilisateur' };
+  }
+}
+
+// Récupérer tous les utilisateurs (ADMIN uniquement)
+export async function getUsers() {
+  try {
+    // Vérifier que l'utilisateur est ADMIN
+    await requireRole('ADMIN');
+
+    const users = await prisma.user.findMany({
+      select: {
+        id: true,
+        email: true,
+        nom: true,
+        prenom: true,
+        telephone: true,
+        role: true,
+        isActive: true,
+        lastLoginAt: true,
+        createdAt: true,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    return { success: true, users };
+  } catch (error: any) {
+    console.error('Erreur lors de la récupération des utilisateurs:', error);
+
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: false, error: 'Erreur lors de la récupération des utilisateurs' };
+  }
+}
+
+// Mettre à jour un utilisateur (ADMIN uniquement)
+export async function updateUser(formData: FormData) {
+  try {
+    await requireRole('ADMIN');
+
+    const userId = formData.get('userId') as string;
+    const nom = (formData.get('nom') as string)?.trim();
+    const prenom = (formData.get('prenom') as string)?.trim() || null;
+    const telephone = (formData.get('telephone') as string)?.trim() || null;
+    const role = formData.get('role') as UserRole;
+    const isActive = formData.get('isActive') === 'true';
+
+    if (!userId) {
+      return { success: false, error: 'ID utilisateur requis' };
+    }
+
+    const updateData: any = {};
+
+    if (nom) updateData.nom = nom;
+    if (prenom !== undefined) updateData.prenom = prenom;
+    if (telephone !== undefined) updateData.telephone = telephone;
+    if (role) updateData.role = role;
+    if (isActive !== undefined) updateData.isActive = isActive;
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: updateData,
+    });
+
+    revalidatePath('/parametres');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Erreur lors de la mise à jour de l\'utilisateur:', error);
+
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: false, error: 'Erreur lors de la mise à jour de l\'utilisateur' };
+  }
+}
+
+// Changer le mot de passe d'un utilisateur (ADMIN uniquement)
+export async function changeUserPassword(formData: FormData) {
+  try {
+    await requireRole('ADMIN');
+
+    const userId = formData.get('userId') as string;
+    const newPassword = formData.get('newPassword') as string;
+
+    if (!userId || !newPassword) {
+      return { success: false, error: 'ID utilisateur et nouveau mot de passe requis' };
+    }
+
+    if (newPassword.length < 8) {
+      return { success: false, error: 'Le mot de passe doit contenir au moins 8 caractères' };
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword },
+    });
+
+    revalidatePath('/parametres');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Erreur lors du changement de mot de passe:', error);
+
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: false, error: 'Erreur lors du changement de mot de passe' };
+  }
+}
+
+// Désactiver/Activer un utilisateur (ADMIN uniquement)
+export async function toggleUserStatus(formData: FormData) {
+  try {
+    await requireRole('ADMIN');
+
+    const userId = formData.get('userId') as string;
+    const isActive = formData.get('isActive') === 'true';
+
+    if (!userId) {
+      return { success: false, error: 'ID utilisateur requis' };
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { isActive },
+    });
+
+    revalidatePath('/parametres');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Erreur lors du changement de statut:', error);
+
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: false, error: 'Erreur lors du changement de statut' };
+  }
+}
+
+// Supprimer un utilisateur (ADMIN uniquement)
+export async function deleteUser(formData: FormData) {
+  try {
+    await requireRole('ADMIN');
+
+    const userId = formData.get('userId') as string;
+
+    if (!userId) {
+      return { success: false, error: 'ID utilisateur requis' };
+    }
+
+    // Vérifier qu'il reste au moins un admin actif
+    const activeAdmins = await prisma.user.count({
+      where: {
+        role: 'ADMIN',
+        isActive: true,
+        id: { not: userId },
+      },
+    });
+
+    const userToDelete = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, isActive: true },
+    });
+
+    if (userToDelete?.role === 'ADMIN' && userToDelete.isActive && activeAdmins === 0) {
+      return {
+        success: false,
+        error: 'Impossible de supprimer le dernier administrateur actif',
+      };
+    }
+
+    await prisma.user.delete({
+      where: { id: userId },
+    });
+
+    revalidatePath('/parametres');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Erreur lors de la suppression de l\'utilisateur:', error);
+
+    if (error.message === 'Non authentifié' || error.message?.includes('Permission refusée')) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: false, error: 'Erreur lors de la suppression de l\'utilisateur' };
   }
 }

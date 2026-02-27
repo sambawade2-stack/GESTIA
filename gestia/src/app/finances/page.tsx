@@ -10,6 +10,7 @@ import { useState, useEffect, Suspense, useCallback } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
+import { useAuth } from '@/hooks/useAuth';
 
 function SuccessMessageHandler() {
   const searchParams = useSearchParams();
@@ -46,6 +47,7 @@ function SuccessMessageHandler() {
 }
 
 function FinancesContent() {
+  const { user, loading: authLoading } = useAuth();
   const [selectedPeriod, setSelectedPeriod] = useState<'mois' | 'trimestre' | 'annee'>('mois');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -415,6 +417,17 @@ function FinancesContent() {
       </span>
     );
   };
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0047AB] mx-auto"></div>
+          <p className="mt-4 text-gray-600">Chargement...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

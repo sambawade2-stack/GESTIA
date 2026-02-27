@@ -4,12 +4,13 @@ import Sidebar from '@/components/Sidebar';
 import Modal from '@/components/Modal';
 import AddOccupantForm from '@/components/AddOccupantForm';
 import DeleteConfirmModal from '@/components/DeleteConfirmModal';
-import { Users, UserPlus, Mail, Phone, Calendar, FileText, Building2, Edit, Trash2, MoreVertical, Search, Download } from 'lucide-react';
+import { Users, UserPlus, Mail, Phone, Calendar, FileText, Building2, Edit, Trash2, MoreVertical, Search } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { generateOccupantPDF } from '@/lib/pdfUtils';
 import { updateTenantStatus, deleteTenant } from '@/lib/actions';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/hooks/useAuth';
 
 interface Occupant {
   id: string;
@@ -29,6 +30,7 @@ interface Occupant {
 }
 
 export default function OccupantsPage() {
+  const { user, loading: authLoading } = useAuth();
   const [isAddOccupantModalOpen, setIsAddOccupantModalOpen] = useState(false);
   const [occupants, setOccupants] = useState<Occupant[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,6 +156,17 @@ export default function OccupantsPage() {
       (occupant.sousUniteNom && occupant.sousUniteNom.toLowerCase().includes(query))
     );
   });
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0047AB] mx-auto"></div>
+          <p className="mt-4 text-gray-600">Chargement...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-gray-50">
@@ -337,16 +350,6 @@ export default function OccupantsPage() {
                       </div>
                       <div className="flex gap-2">
                         <button
-                          onClick={() => {
-                            const url = `http://www.gestia.com/api/pdf/${occupant.id}`;
-                            window.open(url, '_blank'); // Ouvre le PDF dans un nouvel onglet pour que l'utilisateur l'enregistre
-                          }}
-                          className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors"
-                          title="Télécharger le contrat"
-                        >
-                          <Download className="w-4 h-4" />
-                        </button>
-                        <button
                           onClick={async () => {
                             // Récupérer le nom de l'agence depuis l'API
                             let agencyName = 'GESTIA';
@@ -359,7 +362,7 @@ export default function OccupantsPage() {
                             } catch (error) {
                               console.error('Erreur lors de la récupération du nom de l\'agence:', error);
                             }
-                            
+
                             generateOccupantPDF({
                               nom: occupant.nom,
                               loyer: occupant.loyer,
@@ -372,10 +375,10 @@ export default function OccupantsPage() {
                               agencyName,
                             });
                           }}
-                          className="px-4 py-2 rounded-lg border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition-colors"
+                          className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors"
                           title="Télécharger le PDF du bail"
                         >
-                          <FileText className="w-4 h-4 text-gray-400 hover:text-blue-600 transition-colors" />
+                          <FileText className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => openStatusChangeModal(occupant)}
